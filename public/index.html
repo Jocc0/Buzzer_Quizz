@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <title>Buzzer Quiz</title>
+</head>
+<body>
+  <h1>Buzzer Quiz</h1>
+  <p>Statut : <strong id="status">Déconnecté</strong></p>
+
+  <h2>Étape 1 — Ping / Pong</h2>
+  <button onclick="ping()">Envoyer un ping</button>
+
+  <h2>Étape 2 — Rejoindre une partie</h2>
+  <input id="pseudo" type="text" placeholder="Pseudo" />
+  <input id="room" type="text" placeholder="Room" value="partie1" />
+  <button onclick="join()">Rejoindre</button>
+
+  <h2>Étape 3 — Animateur</h2>
+  <button onclick="startRound()">Démarrer la manche</button>
+  <button onclick="awardPoint()">Valider le point</button>
+
+  <h2>Buzzer</h2>
+  <button id="buzz-btn" onclick="buzz()" disabled style="font-size:2rem">BUZZER</button>
+
+  <h2>Événements</h2>
+  <pre id="log"></pre>
+
+  <h2>Étape 4 — Classement</h2>
+  <ol id="leaderboard"></ol>
+
+  <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+  <script>
+    const socket = io('http://localhost:3000');
+    let currentRoom = 'partie1';
+
+    const log = (m) => {
+      const pre = document.getElementById('log');
+      pre.textContent = new Date().toLocaleTimeString() + ' — ' + m + '\n' + pre.textContent;
+    };
+
+    socket.on('connect', () => {
+      document.getElementById('status').textContent = 'Connecté : ' + socket.id;
+      log('Connecté : ' + socket.id);
+    });
+    socket.on('disconnect', () => {
+      document.getElementById('status').textContent = 'Déconnecté';
+      log('Déconnecté');
+    });
+
+    socket.on('pong',         (d) => log('PONG → ' + d));
+    socket.on('player-joined',(d) => log(d.message));
+    socket.on('round-started',(d) => { log(d.message); document.getElementById('buzz-btn').disabled = false; });
+    socket.on('buzz-winner',  (d) => { log(d.message); document.getElementById('buzz-btn').disabled = true; });
+    socket.on('point-awarded',(d) => log(d.message));
+    socket.on('leaderboard',  (data) => {
+      document.getElementById('leaderboard').innerHTML =
+        data.map(r => `<li>${r.pseudo} — ${r.points} pt(s)</li>`).join('');
+    });
+
+    function ping()        { socket.emit('ping', 'Bonjour serveur'); }
+    function join()        { currentRoom = document.getElementById('room').value || 'partie1'; socket.emit('join', { room: currentRoom, pseudo: document.getElementById('pseudo').value || 'Joueur' }); }
+    function startRound()  { socket.emit('start-round', { room: currentRoom }); }
+    function buzz()        { socket.emit('buzz', { room: currentRoom }); }
+    function awardPoint()  { socket.emit('award-point', { room: currentRoom }); }
+  </script>
+</body>
+</html>
